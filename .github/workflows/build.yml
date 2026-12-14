@@ -24,18 +24,16 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Prepare web assets
-        run: |
-          mkdir -p www
-          cp index.html *.png *.webp www/ 2>/dev/null || true
-          curl -sL https://jsdelivr.net -o www/jsbarcode.js
-
-      - name: Install Capacitor
+      - name: Prepare web assets & Install Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 jsbarcode@3.11.6
+          mkdir -p www
+          cp index.html *.png *.webp www/ 2>/dev/null || true
+          cp node_modules/jsbarcode/dist/JsBarcode.all.min.js www/jsbarcode.js
           npx cap init "Мои Карты" "ru.mycards.wallet" --web-dir=www
           npx cap add android
+          
 
       - name: Configure Android Permissions & Icons
         run: |
