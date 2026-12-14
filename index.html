@@ -7,23 +7,25 @@
     <script src="jsbarcode.js"></script>
   
   <style>
-    :root {
-      --bg: #121417;
-      --card: #1e2228;
-      --text: #ffffff;
-      --muted: #9aa0a6;
-      --accent: #00c853;
-      --danger: #ff5252;
+        :root {
+      --bg: #f4f7f6;
+      --card: rgba(255, 255, 255, 0.85);
+      --text: #121417;
+      --muted: #5f6368;
+      --accent: #00a846;
+      --danger: #e53935;
       --ad-height: 60px;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background: var(--bg) url('bg.png') no-repeat center center fixed;
+      background-size: cover;
       color: var(--text);
       padding-bottom: calc(var(--ad-height) + 75px);
     }
+    
     header {
       padding: 16px;
       background: var(--card);
