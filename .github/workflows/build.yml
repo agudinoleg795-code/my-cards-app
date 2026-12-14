@@ -36,7 +36,7 @@ jobs:
           npx cap init "Мои Карты" "ru.mycards.wallet" --web-dir=www
           npx cap add android
                 - name: Configure Android Permissions & Icons
-        run: |
+          run: |
           python3 - << 'EOF'
           import os, shutil
 
