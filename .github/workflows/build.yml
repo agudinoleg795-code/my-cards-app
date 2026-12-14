@@ -34,7 +34,7 @@ jobs:
           npx cap init "Мои Карты" "ru.mycards.wallet" --web-dir=www
           npx cap add android
 
-      - name: Configure Android Permissions, Icons & Yandex Ads SDK
+      - name: Configure Android Permissions, Icons, Layout & Yandex Ads SDK
         run: |
           pip install pillow
           python3 - << 'EOF'
@@ -56,19 +56,49 @@ jobs:
           with open(manifest_path, 'w', encoding='utf-8') as f:
               f.write(manifest)
 
-          # 2. Ставим полноразмерную иконку
+          # 2. Исправляем иконку с учетом безопасной зоны Android (чтобы текст "МОИ КАРТЫ" не обрезался)
           if os.path.exists('icon.png'):
               img = Image.open('icon.png').convert('RGBA')
+              bg_color = img.getpixel((5, 5))
               res_dir = 'android/app/src/main/res'
               for root, dirs, files in os.walk(res_dir):
                   for file in files:
                       if file.startswith('ic_launcher') and file.endswith('.png'):
                           target = os.path.join(root, file)
                           with Image.open(target) as orig:
-                              resized = img.resize(orig.size, Image.Resampling.LANCZOS)
-                              resized.save(target)
+                              w, h = orig.size
+                              if 'foreground' in file:
+                                  # Для foreground делаем отступ 18%, чтобы не резалось маской лаунчера
+                                  canvas = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+                                  inner_w, inner_h = int(w * 0.68), int(h * 0.68)
+                                  resized = img.resize((inner_w, inner_h), Image.Resampling.LANCZOS)
+                                  canvas.paste(resized, ((w - inner_w) // 2, (h - inner_h) // 2), resized)
+                                  canvas.save(target)
+                              else:
+                                  # Для обычной иконки делаем легкий отступ 8% на фоне иконки
+                                  canvas = Image.new('RGBA', (w, h), bg_color)
+                                  inner_w, inner_h = int(w * 0.88), int(h * 0.88)
+                                  resized = img.resize((inner_w, inner_h), Image.Resampling.LANCZOS)
+                                  canvas.paste(resized, ((w - inner_w) // 2, (h - inner_h) // 2), resized)
+                                  canvas.save(target)
 
-          # 3. Добавляем репозиторий Яндекса в build.gradle / settings.gradle
+          # 3. Приподнимаем нижнюю панель в www/index.html, чтобы баннер не перекрывал кнопки "Карты" и "Покупки"
+          html_path = 'www/index.html'
+          if os.path.exists(html_path):
+              with open(html_path, 'r', encoding='utf-8') as f:
+                  html = f.read()
+              fix_style = '''
+              <style>
+                body { padding-bottom: 72px !important; }
+                nav, .bottom-nav, .tab-bar, footer { bottom: 68px !important; }
+              </style>
+              </head>'''
+              if '</head>' in html:
+                  html = html.replace('</head>', fix_style, 1)
+                  with open(html_path, 'w', encoding='utf-8') as f:
+                      f.write(html)
+
+          # 4. Добавляем репозиторий Яндекса в build.gradle / settings.gradle
           for gradle_file in ['android/build.gradle', 'android/settings.gradle']:
               if os.path.exists(gradle_file):
                   with open(gradle_file, 'r', encoding='utf-8') as f:
@@ -76,7 +106,7 @@ jobs:
                   if 'ads.maven.yandex.net' not in content and 'mavenCentral()' in content:
                       yandex_repo = '''mavenCentral()
                   maven {
-                      url = uri("https://ads.maven.yandex.net/")
+                      url = uri("https://yandex.net")
                       content {
                           includeGroup("com.yandex.android")
                           includeGroupAndSubgroups("com.yandex.ads")
@@ -86,7 +116,7 @@ jobs:
                       with open(gradle_file, 'w', encoding='utf-8') as f:
                           f.write(content)
 
-          # 4. Добавляем библиотеку Yandex Mobile Ads в app/build.gradle
+          # 5. Добавляем библиотеку Yandex Mobile Ads в app/build.gradle
           app_gradle = 'android/app/build.gradle'
           with open(app_gradle, 'r', encoding='utf-8') as f:
               ag = f.read()
@@ -99,7 +129,7 @@ jobs:
           with open(app_gradle, 'w', encoding='utf-8') as f:
               f.write(ag)
 
-          # 5. Вшиваем инициализацию SDK и нижний баннер в MainActivity.java
+          # 6. Вшиваем инициализацию SDK и нижний баннер (строго 55dp по высоте) в MainActivity.java
           main_activities = glob.glob('android/app/src/main/java/**/MainActivity.java', recursive=True)
           if main_activities:
               ma_path = main_activities[0]
@@ -127,7 +157,7 @@ jobs:
                       bannerAdView.setAdUnitId("R-M-20655349-1");
 
                       int widthDp = Math.round(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
-                      bannerAdView.setAdSize(BannerAdSize.stickySize(this, widthDp));
+                      bannerAdView.setAdSize(BannerAdSize.inlineSize(this, widthDp, 55));
 
                       FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                           ViewGroup.LayoutParams.MATCH_PARENT,
