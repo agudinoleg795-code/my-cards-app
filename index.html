@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Мои Карты и Покупки</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root {
+      --bg: #121417;
+      --card: #1e2228;
+      --text: #ffffff;
+      --muted: #9aa0a6;
+      --accent: #00c853;
+      --danger: #ff5252;
+      --ad-height: 60px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(var(--ad-height) + 75px);
+    }
+    header {
+      padding: 16px;
+      background: var(--card);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    .btn-add {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+      .container { padding: 16px; }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .loyalty-card {
+      border-radius: 14px;
+      padding: 18px 14px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 16px;
+      min-height: 95px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      cursor: pointer;
+      position: relative;
+    }
+    .loyalty-card small {
+      font-weight: 400;
+      opacity: 0.85;
+      font-size: 12px;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal.active { display: flex; }
+    .modal-box {
+      background: var(--card);
+      width: 100%;
+      max-width: 400px;
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+    }
+    .barcode-wrapper {
+      background: #ffffff;
+      padding: 18px 10px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+    .barcode-wrapper svg { width: 100%; height: auto; max-height: 130px; }
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 10px;
+      border: 1px solid #333;
+      background: #121417;
+      color: #fff;
+      font-size: 16px;
+  }
+        .row-btns { display: flex; gap: 10px; margin-top: 12px; }
+    .btn-sec {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      background: #333842;
+      color: #fff;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .btn-del {
+      background: rgba(255,82,82,0.15);
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      padding: 10px;
+      border-radius: 10px;
+      width: 100%;
+      margin-top: 10px;
+      font-weight: 600;
+    }
+    .shop-input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .shop-input-row input { margin: 0; flex: 1; }
+    .btn-mic {
+      background: #2979ff;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      width: 48px;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .btn-mic.listening { background: var(--danger); animation: pulse 1s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    .shop-item {
+      background: var(--card);
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 16px;
+    }
+    .shop-item.done {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: var(--ad-height);
+      left: 0;
+      right: 0;
+      height: 60px;
+      background: var(--card);
+      display: flex;
+      border-top: 1px solid #2c313a;
+      z-index: 20;
+    }
+    .nav-btn {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .nav-btn.active { color: var(--accent); }
+    .ad-placeholder {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--ad-height);
+      background: #0b0d0f;
+      border-top: 1px solid #222;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #555;
+      font-size: 12px;
+      z-index: 30;
+    }
+    .empty-hint {
+      text-align: center;
+      color: var(--muted);
+      margin-top: 40px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+  <body>
+
+  <header>
+    <h1 id="pageTitle">Мои карты</h1>
+    <button class="btn-add" id="topActionBtn" onclick="openAddCard()">+ Карта</button>
+  </header>
+
+  <div id="tabCards" class="container">
+    <div id="cardsGrid" class="cards-grid"></div>
+    <div id="cardsEmpty" class="empty-hint" style="display:none;">
+      Пока нет ни одной карты.<br>Нажмите <b>«+ Карта»</b> сверху, чтобы добавить карту магазина.
+    </div>
+  </div>
+
+  <div id="tabShop" class="container" style="display:none;">
+    <div class="shop-input-row">
+      <input type="text" id="itemInput" placeholder="Добавить товар..." onkeypress="if(event.key==='Enter') addShopItem()" />
+      <button class="btn-mic" id="micBtn" onclick="startVoice()" title="Надиктовать">🎤</button>
+      <button class="btn-add" onclick="addShopItem()">+</button>
+    </div>
+    <div id="shopList"></div>
+    <div id="shopEmpty" class="empty-hint" style="display:none;">
+      Список пуст.<br>Введите товар или нажмите 🎤 и скажите: <i>«молоко хлеб сыр»</i>.
+    </div>
+  </div>
+
+  <div id="addModal" class="modal">
+    <div class="modal-box">
+      <h3 style="margin-top:0;">Новая карта</h3>
+      <select id="storePreset" onchange="applyPreset()">
+        <option value="Пятёрочка|#d32f2f">Пятёрочка</option>
+        <option value="Магнит|#e53935">Магнит</option>
+        <option value="Лента|#1565c0">Лента</option>
+        <option value="Перекрёсток|#2e7d32">Перекрёсток</option>
+        <option value="Аптека|#00897b">Аптека</option>
+        <option value="Красное&Белое|#c62828">Красное&Белое</option>
+        <option value="|#5e35b1">Другой магазин...</option>
+      </select>
+      <input type="text" id="cardName" placeholder="Название магазина" value="Пятёрочка" />
+      <input type="tel" id="cardNumber" placeholder="Цифры под штрихкодом" />
+      <div class="row-btns">
+        <button class="btn-sec" onclick="closeModals()">Отмена</button>
+        <button class="btn-add" style="flex:1;" onclick="saveCard()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="viewModal" class="modal" onclick="if(event.target===this) closeModals()">
+    <div class="modal-box">
+      <h2 id="viewTitle" style="margin:0;">Магазин</h2>
+      <p style="color:var(--muted); font-size:13px; margin:6px 0 0;">Покажите экран сканеру на кассе</p>
+      <div class="barcode-wrapper">
+        <svg id="barcodeSvg"></svg>
+      </div>
+      <div class="row-btns">
+        <button class="btn-sec" onclick="closeModals()">Закрыть</button>
+      </div>
+      <button class="btn-del" onclick="deleteCurrentCard()">Удалить карту</button>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="navCards" onclick="switchTab('cards')">
+      <span>💳</span>
+      <span>Карты</span>
+    </button>
+    <button class="nav-btn" id="navShop" onclick="switchTab('shop')">
+      <span>🛒</span>
+      <span>Покупки</span>
+    </button>
+  </nav>
+
+  <div class="ad-placeholder" id="yandexBannerZone">
+    Место для рекламного баннера Яндекса
+  </div>
+
+    <script>
+    let cards = JSON.parse(localStorage.getItem('my_cards_v1') || '[]');
+    let shopItems = JSON.parse(localStorage.getItem('my_shop_v1') || '[]');
+    let currentCardIndex = null;
+
+    function switchTab(tab) {
+      document.getElementById('tabCards').style.display = tab === 'cards' ? 'block' : 'none';
+      document.getElementById('tabShop').style.display = tab === 'shop' ? 'block' : 'none';
+      document.getElementById('navCards').classList.toggle('active', tab === 'cards');
+      document.getElementById('navShop').classList.toggle('active', tab === 'shop');
+
+      const title = document.getElementById('pageTitle');
+      const btn = document.getElementById('topActionBtn');
+      if (tab === 'cards') {
+        title.textContent = 'Мои карты';
+        btn.textContent = '+ Карта';
+        btn.onclick = openAddCard;
+      } else {
+        title.textContent = 'Список покупок';
+        btn.textContent = 'Очистить ✓';
+        btn.onclick = clearDoneItems;
+      }
+    }
+
+    function renderCards() {
+      const grid = document.getElementById('cardsGrid');
+      const empty = document.getElementById('cardsEmpty');
+      grid.innerHTML = '';
+      if (!cards.length) {
+        empty.style.display = 'block';
+        return;
+      }
+      empty.style.display = 'none';
+      cards.forEach((c, idx) => {
+        const div = document.createElement('div');
+        div.className = 'loyalty-card';
+        div.style.background = c.color || '#1565c0';
+        div.innerHTML = `<span>${c.name}</span><small>•••• ${c.number.slice(-4)}</small>`;
+        div.onclick = () => openViewCard(idx);
+        grid.appendChild(div);
+      });
+    }
+
+    function openAddCard() {
+      document.getElementById('cardNumber').value = '';
+      applyPreset();
+      document.getElementById('addModal').classList.add('active');
+    }
+
+    function applyPreset() {
+      const val = document.getElementById('storePreset').value.split('|');
+      document.getElementById('cardName').value = val[0];
+    }
+
+    function saveCard() {
+      const name = document.getElementById('cardName').value.trim() || 'Карта';
+      const number = document.getElementById('cardNumber').value.replace(/\s+/g, '');
+      const color = document.getElementById('storePreset').value.split('|')[1];
+      if (!number) { alert('Введите номер карты'); return; }
+      cards.push({ name, number, color });
+      localStorage.setItem('my_cards_v1', JSON.stringify(cards));
+      closeModals();
+      renderCards();
+    }
+
+    function openViewCard(idx) {
+      currentCardIndex = idx;
+      const c = cards[idx];
+      document.getElementById('viewTitle').textContent = c.name;
+      try {
+        JsBarcode("#barcodeSvg", c.number, {
+          format: c.number.length === 13 ? "EAN13" : "CODE128",
+          lineColor: "#000000",
+          width: 2.2,
+          height: 90,
+          displayValue: true,
+          fontSize: 18
+        });
+      } catch (e) {
+        JsBarcode("#barcodeSvg", c.number, { format: "CODE128", displayValue: true });
+      }
+      document.getElementById('viewModal').classList.add('active');
+    }
+
+    function deleteCurrentCard() {
+      if (currentCardIndex === null) return;
+      cards.splice(currentCardIndex, 1);
+      localStorage.setItem('my_cards_v1', JSON.stringify(cards));
+      closeModals();
+      renderCards();
+    }
+
+    function closeModals() {
+      document.getElementById('addModal').classList.remove('active');
+      document.getElementById('viewModal').classList.remove('active');
+    }
+
+    function renderShop() {
+      const list = document.getElementById('shopList');
+      const empty = document.getElementById('shopEmpty');
+      list.innerHTML = '';
+      if (!shopItems.length) {
+        empty.style.display = 'block';
+        return;
+      }
+      empty.style.display = 'none';
+      shopItems.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'shop-item' + (item.done ? ' done' : '');
+        div.innerHTML = `<span>${item.text}</span><span>${item.done ? '✅' : '⬜'}</span>`;
+        div.onclick = () => {
+          shopItems[idx].done = !shopItems[idx].done;
+          saveShop();
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function addShopItem(customText) {
+      const input = document.getElementById('itemInput');
+      const text = (customText || input.value).trim();
+      if (!text) return;
+      shopItems.unshift({ text: text.charAt(0).toUpperCase() + text.slice(1), done: false });
+      if (!customText) input.value = '';
+      saveShop();
+    }
+
+    function clearDoneItems() {
+      shopItems = shopItems.filter(i => !i.done);
+      saveShop();
+    }
+
+    function saveShop() {
+      localStorage.setItem('my_shop_v1', JSON.stringify(shopItems));
+      renderShop();
+    }
+
+    function startVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert('Голосовой ввод поддерживается в Android WebView / Chrome');
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'ru-RU';
+      const btn = document.getElementById('micBtn');
+      btn.classList.add('listening');
+      rec.onresult = (e) => {
+        const phrase = e.results[0][0].transcript;
+        phrase.split(/[, и]+/).forEach(word => {
+          if (word.trim().length > 1) addShopItem(word.trim());
+        });
+      };
+      rec.onend = () => btn.classList.remove('listening');
+      rec.start();
+    }
+
+    renderCards();
+    renderShop();
+  </script>
+</body>
+</html>
