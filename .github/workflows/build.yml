@@ -1,4 +1,4 @@
-name: Build MyCards APK
+name: Build MyCards Release APK
 
 on:
   push:
@@ -33,21 +33,22 @@ jobs:
           cp node_modules/jsbarcode/dist/JsBarcode.all.min.js www/jsbarcode.js
           npx cap init "Мои Карты" "ru.mycards.wallet" --web-dir=www
           npx cap add android
-          
 
-      - name: Configure Android Permissions & Icons
+      - name: Configure Android Permissions, Icons & Yandex Ads SDK
         run: |
           pip install pillow
           python3 - << 'EOF'
-          import os
+          import os, glob
           from PIL import Image
 
+          # 1. Добавляем права в AndroidManifest.xml
           manifest_path = 'android/app/src/main/AndroidManifest.xml'
           with open(manifest_path, 'r', encoding='utf-8') as f:
               manifest = f.read()
 
           perms = '''
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
           '''
@@ -55,6 +56,7 @@ jobs:
           with open(manifest_path, 'w', encoding='utf-8') as f:
               f.write(manifest)
 
+          # 2. Ставим полноразмерную иконку
           if os.path.exists('icon.png'):
               img = Image.open('icon.png').convert('RGBA')
               res_dir = 'android/app/src/main/res'
@@ -65,20 +67,107 @@ jobs:
                           with Image.open(target) as orig:
                               resized = img.resize(orig.size, Image.Resampling.LANCZOS)
                               resized.save(target)
+
+          # 3. Добавляем репозиторий Яндекса в build.gradle / settings.gradle
+          for gradle_file in ['android/build.gradle', 'android/settings.gradle']:
+              if os.path.exists(gradle_file):
+                  with open(gradle_file, 'r', encoding='utf-8') as f:
+                      content = f.read()
+                  if 'ads.maven.yandex.net' not in content and 'mavenCentral()' in content:
+                      yandex_repo = '''mavenCentral()
+                  maven {
+                      url = uri("https://ads.maven.yandex.net/")
+                      content {
+                          includeGroup("com.yandex.android")
+                          includeGroupAndSubgroups("com.yandex.ads")
+                      }
+                  }'''
+                      content = content.replace('mavenCentral()', yandex_repo)
+                      with open(gradle_file, 'w', encoding='utf-8') as f:
+                          f.write(content)
+
+          # 4. Добавляем библиотеку Yandex Mobile Ads в app/build.gradle
+          app_gradle = 'android/app/build.gradle'
+          with open(app_gradle, 'r', encoding='utf-8') as f:
+              ag = f.read()
+
+          ag = ag.replace(
+              'dependencies {',
+              'dependencies {\n    implementation "com.yandex.android:mobileads:7.18.1"',
+              1
+          )
+          with open(app_gradle, 'w', encoding='utf-8') as f:
+              f.write(ag)
+
+          # 5. Вшиваем инициализацию SDK и нижний баннер в MainActivity.java
+          main_activities = glob.glob('android/app/src/main/java/**/MainActivity.java', recursive=True)
+          if main_activities:
+              ma_path = main_activities[0]
+              java_code = '''package ru.mycards.wallet;
+
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.view.ViewGroup;
+          import android.widget.FrameLayout;
+          import com.getcapacitor.BridgeActivity;
+          import com.yandex.mobile.ads.banner.BannerAdSize;
+          import com.yandex.mobile.ads.banner.BannerAdView;
+          import com.yandex.mobile.ads.common.AdRequest;
+          import com.yandex.mobile.ads.common.MobileAds;
+
+          public class MainActivity extends BridgeActivity {
+              private BannerAdView bannerAdView;
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  MobileAds.initialize(this, () -> {
+                      bannerAdView = new BannerAdView(this);
+                      bannerAdView.setAdUnitId("R-M-20655349-1");
+
+                      int widthDp = Math.round(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
+                      bannerAdView.setAdSize(BannerAdSize.stickySize(this, widthDp));
+
+                      FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT
+                      );
+                      params.gravity = Gravity.BOTTOM;
+
+                      addContentView(bannerAdView, params);
+                      bannerAdView.loadAd(new AdRequest.Builder().build());
+                  });
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (bannerAdView != null) {
+                      bannerAdView.destroy();
+                  }
+                  super.onDestroy();
+              }
+          }
+          '''
+              with open(ma_path, 'w', encoding='utf-8') as f:
+                  f.write(java_code)
           EOF
 
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build & Sign Release APK for RuStore
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+          keytool -genkey -v -keystore release.keystore -alias mycards -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=MyCards, OU=Dev, O=MyCards, L=Voronezh, S=Voronezh, C=RU"
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/apksigner sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out app-release-signed.apk app-release-aligned.apk
 
-      - name: Upload APK
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: Moi-Karty-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Moi-Karty-RuStore-Release
+          path: android/app-release-signed.apk
           
