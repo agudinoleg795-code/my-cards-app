@@ -35,10 +35,13 @@ jobs:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Мои Карты" "ru.mycards.wallet" --web-dir=www
           npx cap add android
-          - name: Configure Android Permissions & Icons
-          run: |
+
+      - name: Configure Android Permissions & Generate Icon
+        run: |
+          pip install pillow
           python3 - << 'EOF'
-          import os, shutil
+          import os
+          from PIL import Image, ImageDraw
 
           manifest_path = 'android/app/src/main/AndroidManifest.xml'
           with open(manifest_path, 'r', encoding='utf-8') as f:
@@ -53,12 +56,23 @@ jobs:
           with open(manifest_path, 'w', encoding='utf-8') as f:
               f.write(manifest)
 
-          if os.path.exists('icon.png'):
-              res_dir = 'android/app/src/main/res'
-              for root, dirs, files in os.walk(res_dir):
-                  for file in files:
-                      if file.startswith('ic_launcher') and file.endswith('.png'):
-                          shutil.copy('icon.png', os.path.join(root, file))
+          img = Image.new('RGB', (512, 512), '#121417')
+          draw = ImageDraw.Draw(img)
+          draw.rounded_rectangle([56, 116, 456, 396], radius=36, fill='#00c853')
+          draw.rectangle([56, 166, 456, 210], fill='#121417')
+          bars = [95, 115, 130, 155, 170, 195, 220, 235, 260, 285, 300, 325, 345, 365, 390, 410]
+          for i, x in enumerate(bars):
+              w = 10 if i % 3 == 0 else 5
+              draw.rectangle([x, 250, x + w, 355], fill='#ffffff')
+          img.save('generated_icon.png')
+
+          res_dir = 'android/app/src/main/res'
+          for root, dirs, files in os.walk(res_dir):
+              for file in files:
+                  if file.startswith('ic_launcher') and file.endswith('.png'):
+                      with Image.open(os.path.join(root, file)) as orig:
+                          resized = img.resize(orig.size, Image.Resampling.LANCZOS)
+                          resized.save(os.path.join(root, file))
           EOF
 
       - name: Sync Capacitor
